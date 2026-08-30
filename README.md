@@ -10,7 +10,7 @@ CLI speed test based on [Pishgaman Speed Test](https://speedtest.pishgaman.net) 
 ## Install
 
 ```bash
-go install github.com/ogpourya/speedtest@latest
+GOPROXY=direct go install github.com/ogpourya/speedtest@latest
 ```
 
 ## Usage
