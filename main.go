@@ -10,6 +10,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,7 +25,8 @@ const (
 	upPath        = "/upload"
 	testDuration  = 12 * time.Second
 	uploadSize    = 30 * 1024 * 1024
-	sparkWidth    = 20
+	meterWidth    = 20
+	meterMaxMbps  = 100.0
 )
 
 var (
@@ -95,10 +97,8 @@ type model struct {
 	dlErr    error
 	upErr    error
 
-	dlSamples []float64
-	upSamples []float64
-	dlPeak    float64
-	upPeak    float64
+	dlPeak float64
+	upPeak float64
 
 	ready bool
 }
@@ -157,14 +157,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		if !m.dlDone && m.doDL {
 			speed := speedMbps(atomic.LoadInt64(m.dlLive), time.Since(m.dlTime))
-			m.dlSamples = append(m.dlSamples, speed)
 			if speed > m.dlPeak {
 				m.dlPeak = speed
 			}
 		}
 		if !m.upDone && m.doUP {
 			speed := speedMbps(atomic.LoadInt64(m.upLive), time.Since(m.upTime))
-			m.upSamples = append(m.upSamples, speed)
 			if speed > m.upPeak {
 				m.upPeak = speed
 			}
@@ -229,7 +227,7 @@ func (m model) View() string {
 		} else {
 			spd = speedMbps(atomic.LoadInt64(m.dlLive), time.Since(m.dlTime))
 		}
-		lines = append(lines, testLine("Download", m.dlSamples, spd, m.dlPeak, m.dlErr))
+		lines = append(lines, testLine("Download", spd, m.dlPeak, m.dlErr))
 	}
 
 	if m.doUP {
@@ -239,7 +237,7 @@ func (m model) View() string {
 		} else {
 			spd = speedMbps(atomic.LoadInt64(m.upLive), time.Since(m.upTime))
 		}
-		lines = append(lines, testLine("Upload", m.upSamples, spd, m.upPeak, m.upErr))
+		lines = append(lines, testLine("Upload", spd, m.upPeak, m.upErr))
 	}
 
 	content := lipgloss.JoinVertical(lipgloss.Left, lines...)
@@ -251,7 +249,7 @@ func (m model) View() string {
 	return baseSty.Render(content)
 }
 
-func testLine(name string, samples []float64, speed, peak float64, testErr error) string {
+func testLine(name string, speed, peak float64, testErr error) string {
 	if testErr != nil {
 		return fmt.Sprintf("%s %s",
 			labelSty.Render(fmt.Sprintf("%-8s", name)),
@@ -261,7 +259,8 @@ func testLine(name string, samples []float64, speed, peak float64, testErr error
 
 	label := labelSty.Render(fmt.Sprintf("%-8s", name))
 
-	spark := accentSty.Render(sparkline(samples, sparkWidth))
+	filled := meterFill(speed, meterWidth)
+	bar := accentSty.Render(strings.Repeat("█", filled)) + dimSty.Render(strings.Repeat("░", meterWidth-filled))
 
 	speedNum := boldSty.Render(fmt.Sprintf("%8.1f", speed))
 	speedUnit := unitSty.Render(fmtSpeed(speed, true))
@@ -274,75 +273,12 @@ func testLine(name string, samples []float64, speed, peak float64, testErr error
 		peakStr = dimSty.Render(" peak ") + p + u
 	}
 
-	return fmt.Sprintf("%s %s  %s%s", label, spark, speedStr, peakStr)
+	return fmt.Sprintf("%s %s  %s%s", label, bar, speedStr, peakStr)
 }
 
-func sparkline(data []float64, width int) string {
-	if len(data) == 0 || width == 0 {
-		return ""
-	}
-
-	maxVal := 0.0
-	for _, v := range data {
-		if v > maxVal {
-			maxVal = v
-		}
-	}
-	if maxVal == 0 {
-		maxVal = 1
-	}
-
-	cols := width * 2
-	n := len(data)
-	heights := make([]int, cols)
-	for i := range cols {
-		idx := i * n / cols
-		if idx >= n {
-			idx = n - 1
-		}
-		h := int(math.Round(data[idx] / maxVal * 4))
-		if h < 0 {
-			h = 0
-		}
-		if h > 4 {
-			h = 4
-		}
-		heights[i] = h
-	}
-
-	runes := make([]rune, width)
-	for i := range width {
-		lh := heights[i*2]
-		rh := heights[i*2+1]
-		var b byte
-		if lh >= 1 {
-			b |= 1 << 6
-		}
-		if lh >= 2 {
-			b |= 1 << 2
-		}
-		if lh >= 3 {
-			b |= 1 << 1
-		}
-		if lh >= 4 {
-			b |= 1 << 0
-		}
-		if rh >= 1 {
-			b |= 1 << 7
-		}
-		if rh >= 2 {
-			b |= 1 << 5
-		}
-		if rh >= 3 {
-			b |= 1 << 4
-		}
-		if rh >= 4 {
-			b |= 1 << 3
-		}
-		runes[i] = rune(0x2800) + rune(b)
-	}
-
-	return string(runes)
+func meterFill(speed float64, width int) int {
+	frac := min(max(speed/meterMaxMbps, 0), 1)
+	return int(math.Round(frac * float64(width)))
 }
 
 func runDownloadCmd(ctx context.Context, server string, live *int64, dur time.Duration, threads int) tea.Cmd {
