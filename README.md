@@ -2,21 +2,7 @@
 
 CLI speed test based on [Pishgaman Speed Test](https://speedtest.pishgaman.net) using [OpenSpeedTest](https://github.com/openspeedtest) protocol.
 
-```
-          Download
-         ⣀⣠⣤⣶⣶⣶⣶⣶⣦⣤⣀⡀
-      ⣀⣴⡾⠿⡟⠉⠣ ⢸ ⠠⠋⠙⡿⠿⣷⣄⡀
-    ⢀⣾⣿⠋⠣ ⠈   ⠘   ⠈ ⠠⠋⢻⣿⣆
-   ⣠⣿⡋⠈⠂              ⠊⠈⣻⣧⡀
-  ⢠⣿⣏⠈⠑⠄              ⠔⠉⢈⣿⣧
-  ⣾⡟ ⠁                  ⠁⠘⣿⡆
-  ⣿⡏⠉        ⠠⣾⡦⠤⠤⠤⠤⢴⣶⣶⣶⣾⠉⣿⡇
-  ⣿⣏⠉         ⠈         ⠈⢉⣿⡇
-  ⠸⣿⡖⠁ ⡀              ⢄ ⠑⣾⡿
-   ⢻⠿⠒⠉                ⠉⠚⠿⠃
-    0                 100
-  87.6 Mbps  peak 89.2 Mbps
-```
+![speedtest](docs/screenshot.png)
 
 The speedometer dial auto-scales to a round ceiling above the peak speed (e.g. 25, 100, 250, 500 Mbps): turquoise arc for the current speed, gray rim and ticks, and a red needle.
 
