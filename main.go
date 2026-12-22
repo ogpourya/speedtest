@@ -42,12 +42,12 @@ var (
 
 var (
 	accentSty = lipgloss.NewStyle().Foreground(lipgloss.Color("#2EF8BB"))
-	dimSty    = lipgloss.NewStyle().Foreground(lipgloss.Color("#626262"))
+	dimSty    = lipgloss.NewStyle().Foreground(lipgloss.Color("#8B949E"))
 	boldSty   = lipgloss.NewStyle().Bold(true)
 	labelSty  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#2EF8BB"))
 	errSty    = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF6B6B"))
-	unitSty   = lipgloss.NewStyle().Foreground(lipgloss.Color("#626262"))
-	needleSty = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF6B6B")).Bold(true)
+	unitSty   = lipgloss.NewStyle().Foreground(lipgloss.Color("#9AA4B2"))
+	needleSty = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF7B72")).Bold(true)
 	baseSty   = lipgloss.NewStyle().Padding(1, 2)
 )
 
@@ -400,14 +400,15 @@ func renderDial(speed float64) []string {
 
 	for i := 0; i <= 240; i++ {
 		f := float64(i) / 240
-		dx, dy := dialPoint(f, r)
 		level := uint8(1)
 		if f <= frac {
 			level = 2
 		}
-		x, y := cx+int(math.Round(dx)), cy+int(math.Round(dy))
-		c.set(x, y, level)
-		c.set(x, y+1, level)
+		for _, dr := range []float64{-1, 0, 1} {
+			dx, dy := dialPoint(f, r+dr)
+			x, y := cx+int(math.Round(dx)), cy+int(math.Round(dy))
+			c.set(x, y, level)
+		}
 	}
 
 	for i := 0; i <= 20; i++ {
@@ -424,7 +425,7 @@ func renderDial(speed float64) []string {
 
 	ndx, ndy := dialPoint(frac, r-4)
 	theta := (210 - 240*frac) * math.Pi / 180
-	for _, da := range []float64{-0.035, 0, 0.035} {
+	for _, da := range []float64{-0.06, -0.03, 0, 0.03, 0.06} {
 		rad := theta + da
 		hx, hy := math.Cos(rad)*3, -math.Sin(rad)*3
 		c.line(cx+int(math.Round(hx)), cy+int(math.Round(hy)),

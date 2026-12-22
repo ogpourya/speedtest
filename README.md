@@ -3,22 +3,22 @@
 CLI speed test based on [Pishgaman Speed Test](https://speedtest.pishgaman.net) using [OpenSpeedTest](https://github.com/openspeedtest) protocol.
 
 ```
-                  Download
-                  ⢀⣀⣤⣤⣤⣤⣤⣄⣀
-               ⣠⡴⠟⡏⠉⠣ ⢸ ⠠⠋⠉⡟⠷⣤⡀
-             ⣠⢞⠋⠣ ⠈   ⠘   ⠈ ⠠⠋⢛⢦⡀
-           ⢀⡼⡋⠈⠂              ⠊⠈⡻⣄
-           ⡼⣁⠈⠑⠄              ⠔⠉⢀⡹⡄
-          ⢰⠇ ⠁                  ⠁ ⢷
-          ⢸⠈⠉        ⠠⣾⡦⠤⠤⠤⠤⢴⣶⣶⣶⣾⠉⢸
-          ⢸⡈⠉         ⠈         ⠈⠉⣸
-          ⠈⣇⠒⠁ ⡀              ⢄ ⠑⢂⡏
-           ⠸⡆⠒⠉                ⠉⠂⡾
-            0                 100
-          87.6 Mbps  peak 89.2 Mbps
+          Download
+         ⣀⣠⣤⣶⣶⣶⣶⣶⣦⣤⣀⡀
+      ⣀⣴⡾⠿⡟⠉⠣ ⢸ ⠠⠋⠙⡿⠿⣷⣄⡀
+    ⢀⣾⣿⠋⠣ ⠈   ⠘   ⠈ ⠠⠋⢻⣿⣆
+   ⣠⣿⡋⠈⠂              ⠊⠈⣻⣧⡀
+  ⢠⣿⣏⠈⠑⠄              ⠔⠉⢈⣿⣧
+  ⣾⡟ ⠁                  ⠁⠘⣿⡆
+  ⣿⡏⠉        ⠠⣾⡦⠤⠤⠤⠤⢴⣶⣶⣶⣾⠉⣿⡇
+  ⣿⣏⠉         ⠈         ⠈⢉⣿⡇
+  ⠸⣿⡖⠁ ⡀              ⢄ ⠑⣾⡿
+   ⢻⠿⠒⠉                ⠉⠚⠿⠃
+    0                 100
+  87.6 Mbps  peak 89.2 Mbps
 ```
 
-The speedometer dial fills linearly from 0 to 100 Mbps.
+The speedometer dial fills linearly from 0 to 100 Mbps: turquoise arc for the current speed, gray rim and ticks, and a red needle.
 
 ## Install
 
