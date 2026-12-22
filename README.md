@@ -3,11 +3,22 @@
 CLI speed test based on [Pishgaman Speed Test](https://speedtest.pishgaman.net) using [OpenSpeedTest](https://github.com/openspeedtest) protocol.
 
 ```
-  Download ██████████████████░░    87.6 Mbps  peak  89.2 Mbps
-  Upload   ██░░░░░░░░░░░░░░░░░░    12.3 Mbps  peak  12.5 Mbps
+                  Download
+                  ⢀⣀⣤⣤⣤⣤⣤⣄⣀
+               ⣠⡴⠟⡏⠉⠣ ⢸ ⠠⠋⠉⡟⠷⣤⡀
+             ⣠⢞⠋⠣ ⠈   ⠘   ⠈ ⠠⠋⢛⢦⡀
+           ⢀⡼⡋⠈⠂              ⠊⠈⡻⣄
+           ⡼⣁⠈⠑⠄              ⠔⠉⢀⡹⡄
+          ⢰⠇ ⠁                  ⠁ ⢷
+          ⢸⠈⠉        ⠠⣾⡦⠤⠤⠤⠤⢴⣶⣶⣶⣾⠉⢸
+          ⢸⡈⠉         ⠈         ⠈⠉⣸
+          ⠈⣇⠒⠁ ⡀              ⢄ ⠑⢂⡏
+           ⠸⡆⠒⠉                ⠉⠂⡾
+            0                 100
+          87.6 Mbps  peak 89.2 Mbps
 ```
 
-The bar fills linearly from 0 to 100 Mbps.
+The speedometer dial fills linearly from 0 to 100 Mbps.
 
 ## Install
 

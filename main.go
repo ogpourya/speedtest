@@ -25,8 +25,9 @@ const (
 	upPath        = "/upload"
 	testDuration  = 12 * time.Second
 	uploadSize    = 30 * 1024 * 1024
-	meterWidth    = 20
-	meterMaxMbps  = 100.0
+	gaugeMaxMbps  = 100.0
+	gaugeW        = 29
+	gaugeH        = 10
 )
 
 var (
@@ -46,6 +47,7 @@ var (
 	labelSty  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#2EF8BB"))
 	errSty    = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF6B6B"))
 	unitSty   = lipgloss.NewStyle().Foreground(lipgloss.Color("#626262"))
+	needleSty = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF6B6B")).Bold(true)
 	baseSty   = lipgloss.NewStyle().Padding(1, 2)
 )
 
@@ -218,29 +220,33 @@ func (m model) View() string {
 		return ""
 	}
 
-	var lines []string
+	var blocks []string
 
 	if m.doDL {
-		var spd float64
-		if m.dlDone {
-			spd = m.dlResult
+		if m.phase == phaseDownload || !m.doUP {
+			var spd float64
+			if m.dlDone {
+				spd = m.dlResult
+			} else {
+				spd = speedMbps(atomic.LoadInt64(m.dlLive), time.Since(m.dlTime))
+			}
+			blocks = append(blocks, renderGauge("Download", spd, m.dlPeak, m.dlErr))
 		} else {
-			spd = speedMbps(atomic.LoadInt64(m.dlLive), time.Since(m.dlTime))
+			blocks = append(blocks, compactLine("Download", m.dlResult, m.dlPeak, m.dlErr))
 		}
-		lines = append(lines, testLine("Download", spd, m.dlPeak, m.dlErr))
 	}
 
-	if m.doUP {
+	if m.doUP && (m.phase == phaseUpload || m.phase == phaseDone || !m.doDL) {
 		var spd float64
 		if m.upDone {
 			spd = m.upResult
 		} else {
 			spd = speedMbps(atomic.LoadInt64(m.upLive), time.Since(m.upTime))
 		}
-		lines = append(lines, testLine("Upload", spd, m.upPeak, m.upErr))
+		blocks = append(blocks, renderGauge("Upload", spd, m.upPeak, m.upErr))
 	}
 
-	content := lipgloss.JoinVertical(lipgloss.Left, lines...)
+	content := lipgloss.JoinVertical(lipgloss.Left, blocks...)
 
 	if m.phase != phaseDone {
 		content += "\n" + dimSty.Render("q: quit")
@@ -249,7 +255,7 @@ func (m model) View() string {
 	return baseSty.Render(content)
 }
 
-func testLine(name string, speed, peak float64, testErr error) string {
+func compactLine(name string, speed, peak float64, testErr error) string {
 	if testErr != nil {
 		return fmt.Sprintf("%s %s",
 			labelSty.Render(fmt.Sprintf("%-8s", name)),
@@ -257,28 +263,211 @@ func testLine(name string, speed, peak float64, testErr error) string {
 		)
 	}
 
-	label := labelSty.Render(fmt.Sprintf("%-8s", name))
-
-	filled := meterFill(speed, meterWidth)
-	bar := accentSty.Render(strings.Repeat("█", filled)) + dimSty.Render(strings.Repeat("░", meterWidth-filled))
-
-	speedNum := boldSty.Render(fmt.Sprintf("%8.1f", speed))
-	speedUnit := unitSty.Render(fmtSpeed(speed, true))
-	speedStr := speedNum + speedUnit
-
-	var peakStr string
+	line := fmt.Sprintf("%s %s%s",
+		labelSty.Render(fmt.Sprintf("%-8s", name)),
+		boldSty.Render(fmt.Sprintf("%.1f", speed)),
+		unitSty.Render(fmtSpeed(speed, true)),
+	)
 	if peak > 0 {
-		p := boldSty.Render(fmt.Sprintf("%5.1f", peak))
-		u := unitSty.Render(fmtSpeed(peak, true))
-		peakStr = dimSty.Render(" peak ") + p + u
+		line += dimSty.Render(" peak ") +
+			boldSty.Render(fmt.Sprintf("%.1f", peak)) +
+			unitSty.Render(fmtSpeed(peak, true))
 	}
-
-	return fmt.Sprintf("%s %s  %s%s", label, bar, speedStr, peakStr)
+	return line
 }
 
-func meterFill(speed float64, width int) int {
-	frac := min(max(speed/meterMaxMbps, 0), 1)
-	return int(math.Round(frac * float64(width)))
+func speedFrac(speed float64) float64 {
+	return min(max(speed/gaugeMaxMbps, 0), 1)
+}
+
+type gaugeCell struct {
+	bits  byte
+	level uint8
+}
+
+var brailleBits = [2][4]byte{
+	{0x01, 0x02, 0x04, 0x40},
+	{0x08, 0x10, 0x20, 0x80},
+}
+
+type brailleCanvas struct {
+	w, h  int
+	cells []gaugeCell
+}
+
+func newBrailleCanvas(w, h int) *brailleCanvas {
+	return &brailleCanvas{w: w, h: h, cells: make([]gaugeCell, w*h)}
+}
+
+func (c *brailleCanvas) set(px, py int, level uint8) {
+	pw, ph := c.w*2, c.h*4
+	if px < 0 || px >= pw || py < 0 || py >= ph {
+		return
+	}
+	cell := &c.cells[(py/4)*c.w+px/2]
+	cell.bits |= brailleBits[px%2][py%4]
+	if level > cell.level {
+		cell.level = level
+	}
+}
+
+func (c *brailleCanvas) line(x0, y0, x1, y1 int, level uint8) {
+	dx, dy := abs(x1-x0), abs(y1-y0)
+	sx, sy := 1, 1
+	if x0 > x1 {
+		sx = -1
+	}
+	if y0 > y1 {
+		sy = -1
+	}
+	err := dx - dy
+	for {
+		c.set(x0, y0, level)
+		if x0 == x1 && y0 == y1 {
+			return
+		}
+		e2 := 2 * err
+		if e2 > -dy {
+			err -= dy
+			x0 += sx
+		}
+		if e2 < dx {
+			err += dx
+			y0 += sy
+		}
+	}
+}
+
+func (c *brailleCanvas) dot(cx, cy, r int, level uint8) {
+	for y := -r; y <= r; y++ {
+		for x := -r; x <= r; x++ {
+			if x*x+y*y <= r*r {
+				c.set(cx+x, cy+y, level)
+			}
+		}
+	}
+}
+
+func (c *brailleCanvas) render() []string {
+	styles := [4]lipgloss.Style{
+		lipgloss.NewStyle(),
+		dimSty,
+		accentSty,
+		needleSty,
+	}
+	rows := make([]string, c.h)
+	for y := range c.h {
+		var b strings.Builder
+		runLevel := uint8(255)
+		var run strings.Builder
+		flush := func() {
+			if run.Len() > 0 {
+				b.WriteString(styles[runLevel].Render(run.String()))
+				run.Reset()
+			}
+		}
+		for x := range c.w {
+			cell := c.cells[y*c.w+x]
+			if cell.level != runLevel {
+				flush()
+				runLevel = cell.level
+			}
+			if cell.bits == 0 {
+				run.WriteByte(' ')
+			} else {
+				run.WriteRune(rune(0x2800) + rune(cell.bits))
+			}
+		}
+		flush()
+		rows[y] = strings.TrimRight(b.String(), " ")
+	}
+	return rows
+}
+
+func dialPoint(f float64, r float64) (float64, float64) {
+	deg := 210 - 240*f
+	rad := deg * math.Pi / 180
+	return math.Cos(rad) * r, -math.Sin(rad) * r
+}
+
+func renderDial(speed float64) []string {
+	c := newBrailleCanvas(gaugeW, gaugeH)
+	pw, ph := gaugeW*2, gaugeH*4
+	cx, cy := pw/2, ph-14
+	r := 24.0
+
+	frac := speedFrac(speed)
+
+	for i := 0; i <= 240; i++ {
+		f := float64(i) / 240
+		dx, dy := dialPoint(f, r)
+		level := uint8(1)
+		if f <= frac {
+			level = 2
+		}
+		x, y := cx+int(math.Round(dx)), cy+int(math.Round(dy))
+		c.set(x, y, level)
+		c.set(x, y+1, level)
+	}
+
+	for i := 0; i <= 20; i++ {
+		f := float64(i) / 20
+		length := 2
+		if i%5 == 0 {
+			length = 5
+		}
+		dx, dy := dialPoint(f, r-2)
+		ex, ey := dialPoint(f, r-2-float64(length))
+		c.line(cx+int(math.Round(dx)), cy+int(math.Round(dy)),
+			cx+int(math.Round(ex)), cy+int(math.Round(ey)), 1)
+	}
+
+	ndx, ndy := dialPoint(frac, r-4)
+	theta := (210 - 240*frac) * math.Pi / 180
+	for _, da := range []float64{-0.035, 0, 0.035} {
+		rad := theta + da
+		hx, hy := math.Cos(rad)*3, -math.Sin(rad)*3
+		c.line(cx+int(math.Round(hx)), cy+int(math.Round(hy)),
+			cx+int(math.Round(ndx*math.Cos(da)-ndy*math.Sin(da))),
+			cy+int(math.Round(ndx*math.Sin(da)+ndy*math.Cos(da))), 3)
+	}
+	c.dot(cx, cy, 2, 3)
+
+	return c.render()
+}
+
+func renderGauge(name string, speed, peak float64, testErr error) string {
+	if testErr != nil {
+		return fmt.Sprintf("%s %s",
+			labelSty.Render(name),
+			errSty.Render(fmt.Sprintf("error (%v)", testErr)),
+		)
+	}
+
+	rows := renderDial(speed)
+	header := lipgloss.NewStyle().Width(gaugeW).Align(lipgloss.Center).
+		Render(labelSty.Render(name))
+
+	scale := dimSty.Render("    0" + strings.Repeat(" ", 17) + "100")
+
+	readout := boldSty.Render(fmt.Sprintf("%.1f", speed)) + unitSty.Render(fmtSpeed(speed, true))
+	if peak > 0 {
+		readout += dimSty.Render("  peak ") +
+			boldSty.Render(fmt.Sprintf("%.1f", peak)) +
+			unitSty.Render(fmtSpeed(peak, true))
+	}
+	footer := lipgloss.NewStyle().Width(gaugeW).Align(lipgloss.Center).Render(readout)
+
+	rows = append([]string{header}, rows...)
+	rows = append(rows, scale, footer)
+	return strings.Join(rows, "\n")
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func runDownloadCmd(ctx context.Context, server string, live *int64, dur time.Duration, threads int) tea.Cmd {
