@@ -25,7 +25,6 @@ const (
 	upPath        = "/upload"
 	testDuration  = 12 * time.Second
 	uploadSize    = 30 * 1024 * 1024
-	gaugeMaxMbps  = 100.0
 	gaugeW        = 29
 	gaugeH        = 10
 )
@@ -276,8 +275,22 @@ func compactLine(name string, speed, peak float64, testErr error) string {
 	return line
 }
 
-func speedFrac(speed float64) float64 {
-	return min(max(speed/gaugeMaxMbps, 0), 1)
+func speedFrac(speed, maxMbps float64) float64 {
+	return min(max(speed/maxMbps, 0), 1)
+}
+
+func gaugeScale(maxMbps float64) float64 {
+	ladder := []float64{10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000}
+	for _, lim := range ladder {
+		if maxMbps <= lim {
+			return lim
+		}
+	}
+	scale := 10000.0
+	for scale < maxMbps {
+		scale *= 2.5
+	}
+	return scale
 }
 
 type gaugeCell struct {
@@ -390,13 +403,13 @@ func dialPoint(f float64, r float64) (float64, float64) {
 	return math.Cos(rad) * r, -math.Sin(rad) * r
 }
 
-func renderDial(speed float64) []string {
+func renderDial(speed, maxMbps float64) []string {
 	c := newBrailleCanvas(gaugeW, gaugeH)
 	pw, ph := gaugeW*2, gaugeH*4
 	cx, cy := pw/2, ph-14
 	r := 24.0
 
-	frac := speedFrac(speed)
+	frac := speedFrac(speed, maxMbps)
 
 	for i := 0; i <= 240; i++ {
 		f := float64(i) / 240
@@ -445,11 +458,13 @@ func renderGauge(name string, speed, peak float64, testErr error) string {
 		)
 	}
 
-	rows := renderDial(speed)
+	maxMbps := gaugeScale(max(speed, peak))
+	rows := renderDial(speed, maxMbps)
 	header := lipgloss.NewStyle().Width(gaugeW).Align(lipgloss.Center).
 		Render(labelSty.Render(name))
 
-	scale := dimSty.Render("    0" + strings.Repeat(" ", 17) + "100")
+	right := fmt.Sprintf("%.0f", maxMbps)
+	scale := dimSty.Render("    0" + strings.Repeat(" ", gaugeW-4-len(right)-5) + right)
 
 	readout := boldSty.Render(fmt.Sprintf("%.1f", speed)) + unitSty.Render(fmtSpeed(speed, true))
 	if peak > 0 {

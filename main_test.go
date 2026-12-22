@@ -7,18 +7,36 @@ import (
 
 func TestSpeedFrac(t *testing.T) {
 	tests := []struct {
-		speed float64
-		want  float64
+		speed, max, want float64
 	}{
-		{0, 0},
-		{50, 0.5},
-		{100, 1},
-		{250, 1},
-		{-5, 0},
+		{0, 100, 0},
+		{50, 100, 0.5},
+		{100, 100, 1},
+		{250, 100, 1},
+		{-5, 100, 0},
 	}
 	for _, tt := range tests {
-		if got := speedFrac(tt.speed); got != tt.want {
-			t.Errorf("speedFrac(%v) = %v, want %v", tt.speed, got, tt.want)
+		if got := speedFrac(tt.speed, tt.max); got != tt.want {
+			t.Errorf("speedFrac(%v, %v) = %v, want %v", tt.speed, tt.max, got, tt.want)
+		}
+	}
+}
+
+func TestGaugeScale(t *testing.T) {
+	tests := []struct {
+		maxMbps, want float64
+	}{
+		{0, 10},
+		{9.9, 10},
+		{12.5, 25},
+		{87.6, 100},
+		{148.9, 250},
+		{458.9, 500},
+		{12000, 25000},
+	}
+	for _, tt := range tests {
+		if got := gaugeScale(tt.maxMbps); got != tt.want {
+			t.Errorf("gaugeScale(%v) = %v, want %v", tt.maxMbps, got, tt.want)
 		}
 	}
 }
